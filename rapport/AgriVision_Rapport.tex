@@ -1,0 +1,453 @@
+% Rapport de projet AgriVision
+% Compilation : latexmk -pdf AgriVision_Rapport.tex   (ou pdflatex deux fois ; fonctionne sur Overleaf)
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\addto\captionsfrench{\def\tablename{Tableau}}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,array,caption,float}
+\usepackage[table]{xcolor}
+\usepackage{listings,titlesec,fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+
+% ------------------------------------------------------------------
+% PAGE DE GARDE. Les deux dernieres lignes sont facultatives : vides, elles ne s'affichent pas.
+\newcommand{\auteurs}{Hajar Ait Chebri\\ Haytam Ghoutani\\ Bel Caid Atimad}
+\newcommand{\vide}{}
+\newcommand{\encadrant}{}
+\newcommand{\etablissement}{}
+% ------------------------------------------------------------------
+
+\counterwithout{figure}{chapter} % figures et tableaux numerotes en continu
+\counterwithout{table}{chapter}
+\definecolor{vert}{HTML}{166534}
+\definecolor{gris}{HTML}{52514E}
+\hypersetup{pdftitle={AgriVision : détection précoce des maladies foliaires},pdfauthor={Hajar Ait Chebri, Haytam Ghoutani, Bel Caid Atimad}}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont={bf,color=vert}}
+\titleformat{\chapter}[hang]{\Large\sffamily\bfseries\color{vert}}{\thechapter.}{0.6em}{}[{\vspace{2pt}\titlerule[0.4pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+\titleformat{\section}{\large\sffamily\bfseries\color{vert}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\sffamily\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\parindent}{0pt}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily Projet AgriVision}
+\fancyhead[R]{\small\sffamily Master 2 IA -- Vision par ordinateur}
+\fancyfoot[C]{\small\sffamily Page \thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\sffamily Page \thepage}\renewcommand{\headrulewidth}{0pt}}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,frame=single,rulecolor=\color{gray!50},breaklines=true,inputencoding=utf8,extendedchars=true,
+ literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ê}{{\^e}}1 {ç}{{\c c}}1 {É}{{\'E}}1}
+\renewcommand{\arraystretch}{1.2}
+
+\begin{document}
+
+%BEGIN-TITRE
+\begin{titlepage}
+\centering\sffamily
+\ifx\etablissement\vide\else{\large \etablissement\par\vspace{0.5cm}}\fi
+\vspace*{1cm}
+{\Large\bfseries\color{vert} MASTER 2 --- INTELLIGENCE ARTIFICIELLE (IA)\par}
+\vspace{0.4cm}
+{\large Module : Vision par ordinateur\par}
+\vspace{0.4cm}
+{\large Rapport académique de projet\par}
+\vspace{2.6cm}
+{\LARGE\bfseries\color{vert} AgriVision AI : détection précoce des maladies foliaires en temps réel par segmentation et analyse des taches\par}
+\vspace{2.6cm}
+{\rmfamily\large Réalisé par :\par\vspace{0.3cm}
+{\bfseries\auteurs\par}
+\ifx\encadrant\vide\else\vspace{0.8cm}Encadré par :\par\vspace{0.2cm}{\bfseries\encadrant\par}\fi}
+\vfill
+{\rmfamily\small
+\begin{tabular}{p{0.30\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Données} & PlantVillage (54~305 images, 38 classes, 14 espèces) et PlantDoc (photos de terrain)\\
+\textbf{Vision par ordinateur} & U-Net, CIE-Lab adaptatif, morphologie, composantes connexes (OpenCV)\\
+\textbf{Classification} & MobileNet, apprentissage par transfert\\
+\textbf{Application} & Streamlit, caméra en direct, suivi dans le temps\\
+\bottomrule
+\end{tabular}\par}
+\vspace{1cm}
+{\rmfamily Décembre 2026\par}
+\end{titlepage}
+%END-TITRE
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+%BOX
+\begin{tcolorbox}[colback=vert!7,colframe=vert,boxrule=0.5pt,arc=2pt,parbox=false]
+%/BOX
+Ce projet étudie la détection précoce des maladies foliaires, c'est-à-dire le repérage des premiers symptômes visibles, à partir d'une photo ou d'une caméra ordinaire. Un classifieur entraîné sur des images de laboratoire et une segmentation par seuils fixes servent de méthode de base. Hors du laboratoire, cette méthode montre trois faiblesses : 28,8~\% de bonnes réponses seulement, une segmentation perturbée par le fond, et presque aucune alerte sur les feuilles à très petites taches.
+
+La méthode proposée contrôle la qualité de l'image, isole la feuille avec un U-Net léger, puis cherche les taches par comparaison au tissu sain de cette même feuille. Une tête de classification adaptée au terrain nomme la maladie, et une règle de décision croise les deux résultats. Sur nos jeux de test, la classification de terrain atteint 57,2~\%, l'IoU du masque de feuille sur fond complexe passe de 0,44 à 0,90, et la part de feuilles signalées quand les taches ne couvrent que 0,5~\% de la surface passe de 1,3~\% à 78,7~\%. En contrepartie, 18~\% des feuilles saines reçoivent une alerte «~à surveiller~», contre 1,3~\% avec la méthode de base. Le système fonctionne en temps réel sur un processeur ordinaire.
+
+\textbf{Mots-clés :} vision par ordinateur, segmentation, U-Net, CIE-Lab, MobileNet, détection précoce, temps réel.
+%BOX
+\end{tcolorbox}
+%/BOX
+
+{\setlength{\parskip}{0pt}
+\tableofcontents
+\listoffigures
+\listoftables
+}
+
+\chapter{Introduction}
+
+Selon la FAO, jusqu'à 40~\% de la production agricole mondiale est perdue chaque année à cause des ravageurs et des maladies des plantes~\cite{fao}. Repérer une maladie tôt permet d'agir sur quelques feuilles plutôt que sur une parcelle entière. L'inspection à l'œil nu reste pourtant lente et subjective, et un expert n'est pas toujours disponible.
+
+Ce projet répond à la question suivante : \emph{une caméra ordinaire peut-elle signaler une maladie foliaire dès ses premiers symptômes visibles, en direct et hors du laboratoire ?}
+
+Une précision s'impose sur le mot «~précoce~». Une caméra couleur classique ne voit pas une infection avant l'apparition de symptômes. Dans ce rapport, \textbf{détection précoce} signifie donc : détection au stade des premiers symptômes visibles, lorsque les taches couvrent moins de 5~\% de la feuille.
+
+Le travail comporte cinq contributions :
+\begin{itemize}
+\item l'évaluation d'une méthode de base sur des photos de terrain, pour en mesurer les limites ;
+\item une chaîne de vision complète : contrôle de qualité, isolation de la feuille, segmentation et mesure des taches ;
+\item une règle de décision qui croise le réseau de neurones et les taches mesurées ;
+\item une détection en direct par caméra, avec lissage temporel ;
+\item des expériences comparatives reproductibles, dont les scripts sont fournis.
+\end{itemize}
+
+Le chapitre~\ref{ch:contexte} présente le contexte et l'état de l'art. Le chapitre~\ref{ch:base} décrit les besoins, les données et la méthode de base. Le chapitre~\ref{ch:methode} détaille la méthode proposée, évaluée au chapitre~\ref{ch:resultats}. Les chapitres suivants présentent l'application, puis les limites du travail.
+
+\chapter{Contexte et état de l'art}\label{ch:contexte}
+
+\section{Symptômes foliaires}
+Les maladies fongiques, bactériennes ou virales se manifestent par des nécroses (taches brunes ou noires), des chloroses (jaunissement), des dépôts (oïdium) ou des déformations. Au début, plusieurs maladies se ressemblent : une alternariose et une septoriose de la tomate commencent toutes deux par de petites taches brunes. Le diagnostic à l'œil nu ajoute deux difficultés : le délai pour consulter un expert, pendant lequel la maladie progresse, et la difficulté d'estimer la surface atteinte. Il est donc utile de séparer deux questions : \emph{y a-t-il des taches ?} et \emph{de quelle maladie s'agit-il ?}
+
+\section{Vision classique et apprentissage profond}
+Les méthodes classiques utilisent des indices de couleur, comme l'\emph{Excess Green}~\cite{woebbecke}, ou des algorithmes de coupe de graphe comme GrabCut~\cite{grabcut}. Elles sont explicables et rapides, mais sensibles à l'éclairage et au fond. Les réseaux de neurones apprennent leurs propres descripteurs : MobileNet~\cite{mobilenet} pour une classification légère, U-Net~\cite{unet} pour la segmentation.
+
+\section{Le piège de PlantVillage}
+PlantVillage~\cite{plantvillage} contient environ 54~300 images de feuilles détachées, posées sur un fond uni. Les scores y dépassent souvent 98~\%, mais ils se transfèrent mal. Mohanty \emph{et al.}~\cite{mohanty} obtiennent 99,35~\% sur leur jeu de test, puis 31,4~\% sur des images prises dans d'autres conditions. Noyan~\cite{noyan} montre qu'un modèle qui ne voit que 8 pixels du fond atteint déjà 49~\% : une partie de l'information vient donc de la prise de vue, et non de la maladie. PlantDoc~\cite{plantdoc}, constitué de 2~598 images recueillies en ligne, sert de référence plus réaliste.
+
+\chapter{Analyse, données et méthode de base}\label{ch:base}
+
+\section{Besoins}
+\begin{table}[H]\centering\small
+\caption{Besoins du système et réponses techniques.}\label{tab:besoins}
+\begin{tabular}{p{0.20\textwidth}p{0.34\textwidth}p{0.36\textwidth}}
+\toprule
+\textbf{Axe} & \textbf{Besoin} & \textbf{Réponse}\\
+\midrule
+Acquisition & Analyser facilement une feuille, au bureau ou au champ & Photo téléversée, caméra, flux vidéo en direct\\
+Fiabilité & Ne pas répondre sur une image inutilisable & Contrôle de netteté, de lumière et de présence d'une feuille\\
+Vision & Isoler la feuille et mesurer les taches & U-Net et segmentation CIE-Lab adaptative\\
+Identification & Proposer l'espèce et la maladie & MobileNet, trois propositions avec confiance\\
+Aide à la décision & Traduire la mesure en action & Stades, conseils, suivi de la plante dans le temps\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Données d'entraînement}
+PlantVillage contient 54~305 images de $256\times256$ pixels, réparties en 38 classes et 14 espèces : 12 classes saines (15~084 images, 27,8~\%) et 26 classes malades (39~221 images, 72,2~\%). Pour la méthode de base, elles sont réparties en 37~997 images d'entraînement, 8~146 de validation et 8~162 de test (figure~\ref{fig:dataset}).
+
+Les classes sont très déséquilibrées : dans le jeu d'entraînement, les effectifs vont de 106 images (pomme de terre saine) à 3~854 (oranger atteint de Huanglongbing), soit un rapport de 36. Chaque classe $i$ reçoit donc un poids inversement proportionnel à son effectif $N_i$ :
+\begin{equation}
+w_i = \frac{N_{total}}{38 \times N_i}.
+\end{equation}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{dataset.png}
+\caption[Répartition des images PlantVillage]{Répartition des images PlantVillage par espèce, par sous-ensemble et par état sanitaire.}\label{fig:dataset}
+\end{figure}
+
+\section{Méthode de base}
+La méthode de base associe deux éléments :
+\begin{itemize}
+\item \textbf{Classification.} Un MobileNet pré-entraîné sur ImageNet est suivi d'une couche dense de 512 neurones, d'un \emph{dropout} de 0,3 et d'une sortie \emph{softmax} à 38 classes (3~773~158 paramètres, figure~\ref{fig:mobilenet}). L'entraînement comporte 20 époques avec le socle gelé (Adam, pas de 0,001), puis 10 époques de réglage fin sur les 20 dernières couches (pas de 0,0001). Les images sont augmentées à la volée : rotation jusqu'à 30°, translation de 30~\%, zoom de 20~\%, retournement horizontal et variation de luminosité.
+\item \textbf{Segmentation.} La feuille est isolée par des seuils fixes sur l'indice $ExG = 2G-R-B$, le canal $a^*$ et la teinte. Les taches sont ensuite détectées par des seuils fixes en CIE-Lab, puis nettoyées par morphologie mathématique.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{mobilenet.png}
+\caption{Classifieur de base : MobileNet et sa tête à 38 sorties.}\label{fig:mobilenet}
+\end{figure}
+
+Les courbes d'apprentissage (figure~\ref{fig:courbes}) sont régulières, et la matrice de confusion (figure~\ref{fig:confusion}) correspond à environ 98,5~\% de bonnes réponses sur le jeu de test PlantVillage.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{training_curves.png}
+\caption[Précision et perte pendant les 30 époques]{Précision et perte pendant les 30 époques. Le creux à l'époque 20 correspond au début du réglage fin.}\label{fig:courbes}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.78\textwidth]{confusion_matrix.png}
+\caption[Matrice de confusion du classifieur de base sur le jeu de test PlantVillage]{Matrice de confusion du classifieur de base sur le jeu de test PlantVillage (8~162 images).}\label{fig:confusion}
+\end{figure}
+
+\section{Limites de la méthode de base}\label{sec:faiblesses}
+Nous avons soumis la méthode de base à des photos de terrain, à des images sans feuille et à des feuilles presque saines. Le tableau~\ref{tab:defauts} résume les limites observées, qui ont guidé la conception de la méthode proposée.
+
+\begin{table}[H]\centering\small
+\caption{Limites de la méthode de base et réponses de la méthode proposée.}\label{tab:defauts}
+\begin{tabular}{p{0.46\textwidth}p{0.46\textwidth}}
+\toprule
+\textbf{Limite observée} & \textbf{Réponse proposée}\\
+\midrule
+28,8~\% de bonnes réponses sur PlantDoc, avec une confiance moyenne affichée de 88~\%. & Tête de classification entraînée avec des photos de terrain.\\
+Une maladie est annoncée même sans feuille à l'image : 81~\% des images quelconques obtiennent une confiance supérieure à 60~\%. & Filtre «~feuille / pas une feuille~» avant tout diagnostic.\\
+Le masque de feuille inclut le fond dès que celui-ci n'est pas uni. & U-Net entraîné sur des fonds variés.\\
+Si le réseau répond «~saine~», la surface atteinte est forcée à 0~\% : les cas débutants sont effacés. & Les taches sont toujours cherchées ; un désaccord produit l'état «~suspect~».\\
+Seuils de couleur identiques pour toutes les feuilles. & Référence de couleur estimée sur chaque feuille.\\
+Découpage aléatoire image par image, qui gonfle le score. & Découpage par feuille (section~\ref{sec:fuite}).\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Une fuite entre entraînement et test}\label{sec:fuite}
+PlantVillage contient souvent plusieurs photos de la même feuille. Le fichier \texttt{leaf-map.json} du dépôt officiel permet de les regrouper : 54~305 images correspondent à au plus 21~339 feuilles différentes. Avec un tirage aléatoire de 70~\% des images pour l'entraînement, nous estimons qu'\textbf{environ 73~\% des images de test ont au moins une photo de la même feuille dans l'entraînement}. Le score de 98,5~\% est donc optimiste, même en laboratoire. Le script \texttt{split\_dataset.py} place donc toutes les photos d'une feuille dans un seul sous-ensemble. Le socle MobileNet n'a pas été réentraîné sur ce nouveau découpage : c'est une suite naturelle du projet.
+
+\chapter{Méthode proposée}\label{ch:methode}
+
+\section{Vue d'ensemble}
+La figure~\ref{fig:chaine} résume la chaîne. Le réseau MobileNet et l'analyse des taches travaillent en parallèle, puis leurs résultats sont croisés.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{chaine.png}
+\caption{Chaîne de traitement proposée.}\label{fig:chaine}
+\end{figure}
+
+\section{Contrôle de la qualité et rejet}
+La netteté est mesurée par la variance du Laplacien, calculée sur la feuille, avec $I$ l'image en niveaux de gris réduite à 256 pixels :
+\begin{equation}
+N = \operatorname{Var}\left(\nabla^2 I\right).
+\end{equation}
+Une image est écartée si $N<60$, si elle est trop sombre (luminosité moyenne inférieure à 35) ou surexposée (supérieure à 225).
+
+Le filtre «~feuille~» est une régression logistique sur les caractéristiques de MobileNet. Les exemples positifs sont des feuilles de PlantVillage et de PlantDoc ; les exemples négatifs sont des images quelconques d'ImageNet, dont les plantes ont été retirées.
+
+\section{Isolation de la feuille par U-Net}
+Le réseau, volontairement petit (394~761 paramètres, entrée de $128\times128$), est entraîné sur 9~188 images. Comme il n'existe pas de masques pour les photos de terrain, nous fabriquons des collages : la feuille détourée fournie par PlantVillage est posée sur un fond réel, avec rotation, changement d'échelle et variation de lumière. Une partie des fonds est un feuillage flou, pour apprendre au réseau à choisir la feuille principale. La fonction de coût additionne l'entropie croisée et le coût de Dice :
+\begin{equation}
+\mathcal{L} = \mathrm{BCE}(p,g) + 1 - \frac{2\sum p\,g + \varepsilon}{\sum p + \sum g + \varepsilon}.
+\end{equation}
+Si le U-Net ne trouve rien, GrabCut prend le relais.
+
+\section{Segmentation adaptative des taches}
+C'est le cœur de la détection précoce. Au lieu de seuils fixes, la couleur de référence $(L_0,a_0,b_0)$ est la médiane de la moitié la plus verte de \emph{la feuille analysée}. L'écart au tissu sain est normalisé :
+\begin{equation}
+d_a(x) = \frac{a(x)-a_0}{129-a_0},
+\end{equation}
+où 0 correspond au vert sain de cette feuille et 1 à l'absence de vert (valeurs $a^*$ codées sur 8 bits, neutre à 128). Un pixel est retenu si l'une de ces conditions est vraie :
+\begin{itemize}
+\item \textbf{nécrose} : $d_a > k_a$ et $d_a - \bar d_a > k_{loc}$, où $\bar d_a$ est la moyenne du voisinage ;
+\item \textbf{chlorose} : $b - b_0 > k_b$ et $d_a > 0{,}5\,k_a$ ;
+\item \textbf{nécrose étendue} : $d_a > k_a + 0{,}35$.
+\end{itemize}
+Les reflets, plus clairs que la feuille et presque gris, sont retirés. Une ouverture et une fermeture morphologiques nettoient le résultat, puis les composantes connexes trop petites ou très allongées (nervures) sont supprimées. On obtient le nombre de taches, leur taille et la sévérité :
+\begin{equation}
+S = 100 \times \frac{\text{surface des taches}}{\text{surface de la feuille}}.
+\end{equation}
+Les seuils ($k_a=0{,}50$, $k_{loc}=0{,}25$, $k_b=18$ en sensibilité normale) ont été réglés uniquement sur des feuilles d'entraînement.
+
+\section{Classification adaptée au terrain}
+Le socle MobileNet de la méthode de base est conservé. Nous extrayons ses caractéristiques à trois niveaux (couches 8, 11 et 13, soit 2~048 valeurs) et entraînons une tête linéaire à 38 classes sur trois sources : photos de terrain PlantDoc (2~342 images et trois variantes de chacune), images PlantVillage et collages sur fond réel. La tête de base reste disponible dans un mode «~Laboratoire~».
+
+Comme cette tête est linéaire, la contribution de chaque zone de l'image au score se calcule directement, selon le principe des cartes d'activation de classe~\cite{cam}. L'application affiche cette carte pour expliquer la réponse.
+
+\section{Règle de décision}
+\begin{table}[H]\centering\small
+\caption{Croisement du réseau et des taches mesurées (sévérité $S$).}\label{tab:decision}
+\begin{tabular}{p{0.24\textwidth}p{0.24\textwidth}p{0.42\textwidth}}
+\toprule
+\textbf{Réseau} & \textbf{Taches} & \textbf{Résultat affiché}\\
+\midrule
+Feuille saine & $S<0{,}3$~\% & Saine\\
+Feuille saine & $S\geq 0{,}3$~\% & Suspect : reprendre une photo dans 2 à 3 jours\\
+Maladie & $S<0{,}05$~\% & À confirmer : aucune tache mesurable\\
+Maladie & $0{,}05\leq S<5$~\% & Stade précoce\\
+Maladie & $5\leq S<20$~\% & Stade modéré\\
+Maladie & $S\geq 20$~\% & Stade critique\\
+\bottomrule
+\end{tabular}
+\end{table}
+Si la confiance du réseau est inférieure à 60~\%, l'application indique que le nom de la maladie reste à confirmer.
+
+\section{Détection en direct}
+Une image isolée peut être floue ou mal cadrée. En direct, le système analyse une image sur deux, ignore les images floues, puis combine les 12 dernières images nettes : moyenne des probabilités et médiane de la sévérité. Un verdict n'apparaît qu'après 5 images nettes. Le nom de la maladie n'est affiché que si 60~\% des images s'accordent et si la confiance moyenne atteint 60~\%. Deux interfaces partagent ce code : l'onglet «~Caméra en direct~» de l'application (WebRTC) et le script \texttt{live\_camera.py} (fenêtre OpenCV).
+
+\chapter{Expériences et résultats}\label{ch:resultats}
+
+\section{Données et protocole}
+\begin{table}[H]\centering\small
+\caption{Données utilisées pour les mesures.}\label{tab:donnees}
+\begin{tabular}{p{0.30\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Mesure} & \textbf{Images de test}\\
+\midrule
+Classification, terrain & 236 photos du jeu de test PlantDoc\\
+Classification, laboratoire & 2~860 images PlantVillage, feuilles jamais vues par la tête Terrain\\
+Rejet & 490 images sans feuille (ImageNet)\\
+Masque de feuille & 395 feuilles PlantVillage, sur fond d'origine puis collées sur un fond réel\\
+Taches & 150 feuilles saines, 150 feuilles malades, et 600 images avec taches ajoutées (0,5, 2, 4 et 10~\% de la surface)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Aucune base publique utilisée ici ne fournit le contour exact des taches. Pour contrôler leur taille, nous avons ajouté des \textbf{taches artificielles} sur des feuilles saines réelles : leur surface est alors connue. Ces résultats renseignent sur la capacité à voir de petites taches ; ils ne remplacent pas une validation sur de vraies infections débutantes. La segmentation est évaluée par $\mathrm{IoU}=\frac{|P\cap G|}{|P\cup G|}$ et $\mathrm{Dice}=\frac{2|P\cap G|}{|P|+|G|}$.
+
+\section{Résultat principal : détection précoce}
+La figure~\ref{fig:precoce} montre la part de feuilles signalées par la chaîne complète. Avec des taches couvrant 0,5~\% de la surface, la méthode de base en signale 1,3~\% et la méthode proposée 78,7~\%. Les 150 feuilles réellement malades sont signalées par les deux méthodes.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\textwidth]{alerte_precoce.png}
+\caption[Part de feuilles signalées]{Part de feuilles signalées, 150 feuilles par groupe. La première paire correspond aux fausses alertes ; les quatre suivantes utilisent des taches artificielles.}\label{fig:precoce}
+\end{figure}
+
+Ce gain a un coût : la part de feuilles saines signalées à tort passe de 1,3~\% à 18~\%. Ces alertes prennent la forme «~suspect, à revoir dans 2 à 3 jours~», et non d'un conseil de traitement. Pour un outil de dépistage, manquer une maladie coûte en général plus cher qu'un second contrôle. Sur les photos de terrain PlantDoc, 99,3~\% des feuilles malades déclenchent une alerte, mais 35,6~\% des feuilles saines aussi : la précision des alertes reste à améliorer hors du laboratoire.
+
+\section{Segmentation des taches}
+\begin{table}[H]\centering\small
+\caption[Segmentation des taches ajoutées]{Segmentation des taches ajoutées (Dice) et séparation sain / malade (AUC) sur feuilles réelles. Chaque méthode utilise son propre masque de feuille.}\label{tab:taches}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Dice selon la surface atteinte}} & \textbf{AUC}\\
+\textbf{Méthode} & 0,5~\% & 2~\% & 4~\% & 10~\% & \\
+\midrule
+Base (seuils fixes) & 0,19 & 0,29 & 0,37 & 0,40 & 0,81\\
+Proposée (adaptative) & \textbf{0,57} & \textbf{0,64} & \textbf{0,69} & \textbf{0,67} & \textbf{0,93}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.88\textwidth]{taches_controlees.png}
+\caption[Taches ajoutées et taches détectées]{Taches ajoutées et taches détectées. La troisième et la cinquième colonne montrent des échecs de la méthode proposée, sur des taches peu contrastées.}\label{fig:taches}
+\end{figure}
+
+Nous avons retiré chaque élément de la méthode pour mesurer son utilité (tableau~\ref{tab:ablation}). Le filtre des reflets est le plus utile contre les fausses détections. Le contraste local les réduit aussi, sans améliorer le Dice. Le critère de chlorose améliore surtout le Dice.
+
+\begin{table}[H]\centering\small
+\caption[Étude d'ablation]{Étude d'ablation, avec les masques de feuille de référence. «~Fausses détections~» : part de feuilles saines où au moins une tache est trouvée, avant le seuil de 0,3~\%.}\label{tab:ablation}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Variante} & \textbf{Dice moyen} & \textbf{Fausses détections} & \textbf{AUC}\\
+\midrule
+Méthode complète & 0,66 & 25~\% & 0,95\\
+Sans contraste local & 0,67 & 30~\% & 0,94\\
+Sans filtre des reflets & 0,65 & 48~\% & 0,93\\
+Sans critère de chlorose & 0,61 & 25~\% & 0,95\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Isolation de la feuille}
+\begin{table}[H]\centering\small
+\caption{Masque de feuille : IoU et Dice moyens sur 395 feuilles.}\label{tab:masques}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Fond uni}} & \multicolumn{2}{c}{\textbf{Fond complexe (collage)}}\\
+\textbf{Méthode} & IoU & Dice & IoU & Dice\\
+\midrule
+Seuils ExG + Lab + HSV (base) & 0,90 & 0,94 & 0,44 & 0,57\\
+GrabCut & 0,86 & 0,92 & 0,73 & 0,82\\
+U-Net (proposé) & \textbf{0,95} & \textbf{0,97} & \textbf{0,90} & \textbf{0,94}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.88\textwidth]{masques_feuille.png}
+\caption[Trois méthodes sur fond complexe]{Trois méthodes sur fond complexe. Cinquième colonne : le U-Net confond encore la feuille et la végétation du fond.}\label{fig:masques}
+\end{figure}
+
+Les seuils suffisent sur fond uni, mais échouent dès que le fond contient du vert ou du brun. Les masques de référence sont ceux de PlantVillage, qui comportent de petites imperfections. Les fonds de test n'ont pas servi à l'entraînement, mais les collages suivent la même recette : la performance sur de vraies photos peut être plus faible.
+
+\section{Classification}
+\begin{figure}[H]\centering
+\includegraphics[width=0.78\textwidth]{classification.png}
+\caption{Bonnes réponses de la tête de base et de la tête Terrain.}\label{fig:classification}
+\end{figure}
+
+Sur le terrain, la bonne maladie arrive en tête dans 57,2~\% des cas (intervalle de confiance à 95~\% : $\pm$6,3 points), contre 28,8~\% ($\pm$5,8 points). Elle figure parmi les trois premières propositions dans 83,9~\% des cas. La confiance est aussi plus honnête : 63~\% en moyenne pour 57~\% de réussite, alors que le classifieur de base affiche 88~\% pour 29~\%. En laboratoire, la tête Terrain perd 3,5 points ; le mode «~Laboratoire~» conserve le score de base de 98,8~\%. Ce dernier chiffre reste optimiste, car ces images ont pu servir à l'entraînement initial.
+
+Le filtre conserve les 236 photos de terrain et 99,8~\% des images de laboratoire. Il laisse passer 5,1~\% des images sans feuille.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{terrain_exemples.png}
+\caption[Exemples de photos PlantDoc]{Exemples de photos PlantDoc : réponse et confiance, taches détectées, zones regardées par le réseau.}\label{fig:terrain}
+\end{figure}
+
+\section{Temps réel}
+Sur un processeur à deux cœurs, sans carte graphique, une analyse complète prend environ 60~ms : 24~ms pour MobileNet, 14~ms pour le masque et 16~ms pour les taches, le reste pour les autres étapes. En analysant une image sur deux, le script atteint 27 images par seconde sur une vidéo de $640\times480$. Cette vidéo de test est simulée (feuilles réelles déplacées devant un fond réel). L'onglet de l'application a été vérifié dans Chrome avec cette vidéo utilisée comme webcam.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.82\textwidth]{direct.png}
+\caption[Détection en direct sur la vidéo simulée]{Détection en direct sur la vidéo simulée : pas de feuille, image floue, puis deux feuilles avec premiers symptômes. Le nom de la maladie n'est pas affiché, car la confiance est trop faible.}\label{fig:direct}
+\end{figure}
+
+\chapter{Application}
+
+L'application Streamlit comporte cinq onglets :
+\begin{itemize}
+\item \textbf{Diagnostic} : photo téléversée ou prise avec la caméra, taches, trois maladies probables, zones regardées, export du bilan ;
+\item \textbf{Caméra en direct} : flux vidéo annoté et analyse détaillée de la dernière image nette ;
+\item \textbf{Suivi dans le temps} : courbe de la surface atteinte par plante et alerte en cas de progression ;
+\item \textbf{Architecture et performances} : tableau des mesures comparatives ;
+\item \textbf{Guide} : signification des stades.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.95\textwidth]{interface.png}
+\caption{Onglet Diagnostic sur l'image d'exemple (fraisier).}\label{fig:interface}
+\end{figure}
+
+Le code est séparé en modules : \texttt{vision.py} (OpenCV), \texttt{moteur.py} (réseaux et décision), \texttt{direct.py} (vidéo) et \texttt{historique.py} (suivi). Sept tests automatiques vérifient les fonctions principales. Pour lancer le projet :
+\begin{lstlisting}
+pip install -r requirements.txt
+streamlit run app.py          # application web
+python live_camera.py         # caméra dans une fenêtre
+python -m pytest tests        # tests
+\end{lstlisting}
+
+\chapter{Limites et perspectives}
+
+\section{Limites}
+\begin{itemize}
+\item La détection des très petites taches est mesurée sur des taches artificielles.
+\item 57~\% de réussite sur le terrain ne permet pas un diagnostic autonome : l'application propose trois maladies et demande une confirmation.
+\item Le test de terrain ne compte que 236 images, et 11 des 38 classes n'y figurent pas.
+\item L'oïdium, les virus et les déformations produisent peu de taches brunes : la mesure de surface y est peu adaptée.
+\item Les seuils de 5~\% et 20~\% sont des choix de conception, à valider avec un agronome.
+\item Le système n'a pas encore été essayé en champ avec une vraie caméra.
+\end{itemize}
+
+\section{Perspectives}
+\begin{enumerate}
+\item Photographier les mêmes plantes tous les deux jours et faire annoter les taches, pour valider la précocité sur de vraies infections.
+\item Réentraîner tout MobileNet avec le découpage par feuille et davantage de photos de terrain.
+\item Détecter plusieurs feuilles dans une même image, par exemple avec un détecteur de type YOLO.
+\item Convertir les modèles en TensorFlow Lite pour un usage hors ligne sur téléphone.
+\item Relier le système à des capteurs de température et d'humidité, pour tenir compte des conditions favorables aux maladies.
+\end{enumerate}
+
+\chapter{Conclusion}
+
+Ce projet montre qu'un excellent score en laboratoire ne garantit pas un outil utile au champ : la méthode de base, proche de 98,5~\% sur PlantVillage, tombe à 28,8~\% sur des photos de terrain et ignore la plupart des feuilles à petites taches. La méthode proposée place donc la vision par ordinateur au centre : bien isoler la feuille, comparer chaque pixel au tissu sain de cette même feuille, compter les taches et ne jamais laisser le réseau effacer un symptôme mesuré.
+
+Les expériences confirment l'intérêt de cette approche pour repérer les premiers symptômes visibles, en direct et sans matériel spécialisé. Elles montrent aussi ce qu'il reste à faire : réduire les fausses alertes et valider le système sur de vraies infections suivies dans le temps.
+
+\clearpage\phantomsection\addcontentsline{toc}{chapter}{Bibliographie}
+\begin{thebibliography}{99}
+\bibitem{fao} FAO, \emph{Plant Production and Protection : Facts and Figures}. \url{https://www.fao.org/plant-production-protection/about/}, consulté en décembre 2026.
+\bibitem{woebbecke} D. M. Woebbecke, G. E. Meyer, K. Von Bargen et D. A. Mortensen, «~Color indices for weed identification under various soil, residue, and lighting conditions~», \emph{Transactions of the ASAE}, vol. 38, n\textsuperscript{o} 1, p. 259--269, 1995.
+\bibitem{grabcut} C. Rother, V. Kolmogorov et A. Blake, «~GrabCut: Interactive foreground extraction using iterated graph cuts~», \emph{ACM Transactions on Graphics}, vol. 23, n\textsuperscript{o} 3, p. 309--314, 2004.
+\bibitem{mobilenet} A. G. Howard \emph{et al.}, «~MobileNets: Efficient convolutional neural networks for mobile vision applications~», arXiv:1704.04861, 2017.
+\bibitem{unet} O. Ronneberger, P. Fischer et T. Brox, «~U-Net: Convolutional networks for biomedical image segmentation~», \emph{MICCAI}, p. 234--241, 2015.
+\bibitem{plantvillage} D. P. Hughes et M. Salathé, «~An open access repository of images on plant health to enable the development of mobile disease diagnostics~», arXiv:1511.08060, 2015.
+\bibitem{mohanty} S. P. Mohanty, D. P. Hughes et M. Salathé, «~Using deep learning for image-based plant disease detection~», \emph{Frontiers in Plant Science}, vol. 7, art. 1419, 2016.
+\bibitem{noyan} M. A. Noyan, «~Uncovering bias in the PlantVillage dataset~», arXiv:2206.04374, 2022.
+\bibitem{plantdoc} D. Singh \emph{et al.}, «~PlantDoc: A dataset for visual plant disease detection~», \emph{CoDS-COMAD}, 2020. DOI : 10.1145/3371158.3371196.
+\bibitem{cam} B. Zhou, A. Khosla, A. Lapedriza, A. Oliva et A. Torralba, «~Learning deep features for discriminative localization~», \emph{CVPR}, p. 2921--2929, 2016.
+\end{thebibliography}
+
+\end{document}
